@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Patient {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  age       Int
+  gender    String   @db.VarChar(32)
+  aadhaar   String   @unique @db.VarChar(12)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions  Session[]
+  documents Document[]
+
+  @@map("patients")
+}
+
+model Doctor {
+  id             Int      @id @default(autoincrement())
+  name           String   @db.VarChar(150)
+  specialization String?  @db.VarChar(150)
+  department     String?  @db.VarChar(100)
+  passwordHash   String   @map("password_hash")
+  role           String   @default("physician") @db.VarChar(32)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions          Session[]
+  reviewedSummaries Summary[] @relation("ReviewedByDoctor")
+
+  @@index([department, isActive], map: "idx_doctors_dept_active")
+  @@map("doctors")
+}
+
+model Session {
+  id                    Int       @id @default(autoincrement())
+  patientId             Int       @map("patient_id")
+  doctorId              Int?      @map("doctor_id")
+  status                String    @default("active") @db.VarChar(32)
+  mode                  String?   @db.VarChar(32)
+  language              String?   @default("en") @db.VarChar(16)
+  chiefComplaint        String?   @map("chief_complaint") @db.VarChar(64)
+  dialogueState         Json?     @map("dialogue_state") @db.JsonB
+  sessionTokenHash      String?   @unique @map("session_token_hash") @db.VarChar(64)
+  sessionTokenExpiresAt DateTime? @map("session_token_expires_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient   Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor    Doctor?    @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  consent   Consent?
+  responses Response[]
+  documents Document[]
+  summary   Summary?
+  redFlags  RedFlag[]
+  auditLogs AuditLog[]
+
+  @@index([patientId], map: "idx_sessions_patient_id")
+  @@index([doctorId], map: "idx_sessions_doctor_id")
+  @@index([status], map: "idx_sessions_status")
+  @@map("sessions")
+}
+
+model Consent {
+  id             Int       @id @default(autoincrement())
+  sessionId      Int       @unique @map("session_id")
+  captureConsent Boolean   @default(false) @map("capture_consent")
+  sharingConsent Boolean   @default(false) @map("sharing_consent")
+  language       String?   @db.VarChar(16)
+  revoked        Boolean   @default(false)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("consents")
+}
+
+model Response {
+  id         Int      @id @default(autoincrement())
+  sessionId  Int      @map("session_id")
+  questionId String?  @map("question_id") @db.VarChar(128)
+  fieldId    String?  @map("field_id") @db.VarChar(128)
+  question   String   @db.Text
+  answer     String   @db.Text
+  inputType  String   @map("input_type") @db.VarChar(32)
+  language   String?  @db.VarChar(16)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  session  Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  redFlags RedFlag[]
+
+  @@index([sessionId, id], map: "idx_responses_session_id")
+  @@map("responses")
+}
+
+model Document {
+  id               Int      @id @default(autoincrement())
+  patientId        Int      @map("patient_id")
+  sessionId        Int?     @map("session_id")
+  filename         String   @db.VarChar(255)
+  documentType     String   @map("document_type") @db.VarChar(64)
+  filePath         String   @map("file_path") @db.Text
+  processingStatus String   @default("uploaded") @map("processing_status") @db.VarChar(32)
+  ocrText          String?  @map("ocr_text") @db.Text
+  extractedData    Json?    @map("extracted_data") @db.JsonB
+  confidence       Float?
+  errorMessage     String?  @map("error_message") @db.Text
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId], map: "idx_documents_session_id")
+  @@index([patientId], map: "idx_documents_patient_id")
+  @@map("documents")
+}
+
+model RedFlag {
+  id              Int      @id @default(autoincrement())
+  sessionId       Int      @map("session_id")
+  responseId      Int?     @map("response_id")
+  flagId          String   @map("flag_id") @db.VarChar(100)
+  category        String   @db.VarChar(100)
+  priority        String   @default("critical") @db.VarChar(32)
+  detectionMethod String   @map("detection_method") @db.VarChar(32)
+  similarityScore Float?   @map("similarity_score")
+  matchedPattern  String?  @map("matched_pattern") @db.Text
+  matchedText     String?  @map("matched_text") @db.Text
+  explanation     String?  @db.Text
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  session  Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  response Response? @relation(fields: [responseId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId], map: "idx_red_flags_session_id")
+  @@map("red_flags")
+}
+
+model Summary {
+  id           Int       @id @default(autoincrement())
+  sessionId    Int       @unique @map("session_id")
+  content      Json      @db.JsonB
+  status       String    @default("draft") @db.VarChar(32)
+  reviewedById Int?      @map("reviewed_by_id")
+  reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session    Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  reviewedBy Doctor? @relation("ReviewedByDoctor", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@map("summaries")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  actorType  String   @map("actor_type") @db.VarChar(32)
+  actorId    String?  @map("actor_id") @db.VarChar(64)
+  action     String   @db.VarChar(100)
+  entityType String   @map("entity_type") @db.VarChar(64)
+  entityId   String?  @map("entity_id") @db.VarChar(64)
+  sessionId  Int?     @map("session_id")
+  metadata   Json?    @db.JsonB
+  ipAddress  String?  @map("ip_address") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt(sort: Desc)], map: "idx_audit_logs_session")
+  @@index([actorType, actorId, createdAt(sort: Desc)], map: "idx_audit_logs_actor")
+  @@map("audit_logs")
+}
