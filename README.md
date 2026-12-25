@@ -28,7 +28,7 @@ flowchart LR
     API --> GEMINI
 ```
 
-Everything runs inside a **single lightweight Node.js backend** (`<512 MB RAM` ready) with **zero Python runtime dependencies**.
+Everything runs inside a **single lightweight Node.js backend** (`<512 MB RAM` ready) designed for fast startup, low memory overhead, and straightforward cloud deployment.
 
 ---
 
@@ -67,7 +67,7 @@ Everything runs inside a **single lightweight Node.js backend** (`<512 MB RAM` r
   - Auth routes: **30 req / 15 min**
   - AI routes: **60 req / min**
   - General API: **300 req / min**
-- **Upload & Validation Safety:** Zod request schemas returning FastAPI-compatible `{ detail }` errors, **magic-byte file signature verification** (`%PDF-`, JPEG `FF D8 FF`, PNG header), `20 MB` document / `25 MB` audio / `2 MB` JSON limits, and `X-Content-Type-Options: nosniff`.
+- **Upload & Validation Safety:** Strict Zod request schemas with structured `{ detail }` error responses, **magic-byte file signature verification** (`%PDF-`, JPEG `FF D8 FF`, PNG header), `20 MB` document / `25 MB` audio / `2 MB` JSON limits, and `X-Content-Type-Options: nosniff`.
 - **PII/PHI-Safe Observability:** Persistent `audit_logs` table and **Pino structured log redaction** (`authorization`, `x-patient-session-token`, `cookie`, `set-cookie`, `password`, `aadhaar`, `token`, API keys, and `ocrText` / `ocr_text`).
 - **Production Fail-Fast Guards:** When `NODE_ENV=production`, startup enforces a strong random `JWT_SECRET_KEY` (32+ chars), non-default `ADMIN_PASSWORD` (8+ chars), and explicit `CORS_ORIGINS` (blocks `"*"`).
 - **Server-Side Key Isolation:** All AI and storage keys (`SARVAM_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_SERVICE_KEY`) remain strictly on the backend and are never exposed to the frontend or placed in URL query strings.
@@ -115,7 +115,7 @@ medikiosk_node/
 │   │       ├── storageService.js       # Supabase Storage wrapper
 │   │       └── ai/                     # aiGateway, asr, sarvam, tts, conversation, summary, ocr, semantic
 │   └── tests/                          # aiServices, inProcessAi, apiWorkflow
-├── docs/                               # Architecture, audit, migration & testing reports
+├── docs/                               # Architecture, system design & testing documentation
 ├── docker-compose.yml                  # Single-container backend deployment
 └── README.md
 ```
